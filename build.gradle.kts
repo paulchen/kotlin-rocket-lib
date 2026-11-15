@@ -164,6 +164,10 @@ sourceSets {
 }
 
 dependencies {
+    // Override Kotlin's defaults for its publishing helpers.
+    add("kotlinBouncyCastleConfiguration", "org.bouncycastle:bcpg-jdk18on:1.87")
+    add("kotlinBouncyCastleConfiguration", "org.bouncycastle:bcpkix-jdk18on:1.87")
+
 //    implementation(platform("org.jetbrains.kotlin:kotlin-bom:$kotlinVersion"))
 //    implementation("org.jetbrains.kotlin:kotlin-stdlib-jdk8")
 //    implementation("org.jetbrains.kotlin:kotlin-reflect")
@@ -192,7 +196,7 @@ dependencies {
     implementation("org.apache.logging.log4j:log4j-core:$log4jVersion")
     implementation("org.apache.logging.log4j:log4j-slf4j2-impl:$log4jVersion")
 
-    implementation("org.apache.commons:commons-lang3:3.21.0")
+    implementation("org.apache.commons:commons-lang3:3.22.0")
     implementation("commons-codec:commons-codec:$commonsCodecVersion")
     implementation("org.reflections:reflections:$reflectionsVersion")
 
