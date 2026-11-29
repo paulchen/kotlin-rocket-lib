@@ -81,7 +81,8 @@ class RoomMessageStreamHandler(eventHandler: EventHandler, botConfiguration: Bot
         val channelType = Bot.subscriptionService.getRoomType(roomId) ?: EventHandler.ChannelType.OTHER
         val channel = EventHandler.Channel(roomId, roomName, channelType)
         val user = EventHandler.User(userId, username)
-        val message = EventHandler.Message(messageText, botMessage, attachments)
+        val messageId = messageNode.get("_id")!!.textValue()
+        val message = EventHandler.Message(messageId, messageText, botMessage, attachments)
 
         val outgoingMessages = if(username == botConfiguration.username) {
             logger().debug("Message comes from myself")

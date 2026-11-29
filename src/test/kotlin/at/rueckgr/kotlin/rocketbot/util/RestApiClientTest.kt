@@ -289,6 +289,40 @@ class RestApiClientTest {
         ) { error("No HTTP request expected") }
     }
 
+    @Test
+    fun `add reaction posts the emoji and explicitly sets the reaction`() {
+        var requests = 0
+        withResponse(
+            """{"success":true}""",
+            invokeClient = { assertTrue(it.addReaction("message-1", ":thumbsup:")) },
+        ) { request ->
+            requests++
+            assertEquals(HttpMethod.Post, request.method)
+            assertEquals("https://chat.example.org/api/v1/chat.react", request.url.toString())
+            assertEquals("test-user", request.headers["X-User-Id"])
+            assertEquals("test-token", request.headers["X-Auth-Token"])
+            val mapper = jacksonObjectMapper()
+            assertEquals(
+                mapper.readTree("""{"messageId":"message-1","emoji":":thumbsup:","shouldReact":true}"""),
+                mapper.readTree(request.body.toByteArray()),
+            )
+        }
+        assertEquals(1, requests)
+    }
+
+    @Test
+    fun `add reaction requires HTTP and Rocket Chat success`() {
+        withResponse(
+            """{"success":false}""",
+            invokeClient = { assertFalse(it.addReaction("message-1", "thumbsup")) },
+        )
+        withResponse(
+            """{"success":true}""",
+            status = HttpStatusCode.BadRequest,
+            invokeClient = { assertFalse(it.addReaction("message-1", "thumbsup")) },
+        )
+    }
+
     private fun withResponse(
         response: String,
         status: HttpStatusCode = HttpStatusCode.OK,

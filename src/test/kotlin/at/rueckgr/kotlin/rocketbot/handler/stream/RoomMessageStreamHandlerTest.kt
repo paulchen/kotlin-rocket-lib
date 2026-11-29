@@ -10,6 +10,7 @@ import at.rueckgr.kotlin.rocketbot.OutgoingMessage
 import com.fasterxml.jackson.databind.ObjectMapper
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertNotNull
 import kotlin.test.assertTrue
 
 class RoomMessageStreamHandlerTest {
@@ -21,23 +22,24 @@ class RoomMessageStreamHandlerTest {
     private val mapper = ObjectMapper()
 
     @Test
-    fun `each callback receives only the attachments of its message in the batch`() {
+    fun `each callback receives the ID and attachments of its message in the batch`() {
         // Explicit bot IDs keep bot detection local to the WebSocket payload.
         streamHandler.handleStreamMessage(mapper.readTree("""
             {"fields":{"args":[
-                {"rid":"room", "u":{"username":"other-bot"}, "bot":{"i":"other-id"}, "msg":"Files",
+                {"_id":"message-1", "rid":"room", "u":{"username":"other-bot"}, "bot":{"i":"other-id"}, "msg":"Files",
                  "attachments":[
                     {"title":"photo.png", "image_url":"/file-upload/photo.png"},
                     null,
                     {"title":"Quote", "attachments":[{"title":"quoted.pdf", "custom":[true,null]}]}
                  ]},
-                {"rid":"room", "u":{"username":"own-bot"}, "bot":{"i":"own-id"},
+                {"_id":"message-2", "rid":"room", "u":{"username":"own-bot"}, "bot":{"i":"own-id"},
                  "attachments":[{"title":"report.pdf", "title_link":"/file-upload/report.pdf"}]},
-                {"rid":"room", "u":{"username":"other-bot"}, "bot":{"i":"other-id"}, "msg":"Text only"}
+                {"_id":"message-3", "rid":"room", "u":{"username":"other-bot"}, "bot":{"i":"other-id"}, "msg":"Text only"}
             ]}}
         """.trimIndent()))
 
         assertEquals(listOf("Files", "Text only"), eventHandler.roomMessages.map { it.message })
+        assertEquals(listOf<String?>("message-1", "message-3"), eventHandler.roomMessages.map { it.id })
         assertEquals(
             listOf(
                 MessageAttachment(mapOf("title" to "photo.png", "image_url" to "/file-upload/photo.png")),
@@ -51,6 +53,7 @@ class RoomMessageStreamHandlerTest {
         assertTrue(eventHandler.roomMessages.last().attachments.isEmpty())
 
         val ownMessage = eventHandler.ownMessages.single()
+        assertEquals("message-2", ownMessage.id)
         assertEquals("", ownMessage.message)
         assertEquals(
             listOf(MessageAttachment(mapOf("title" to "report.pdf", "title_link" to "/file-upload/report.pdf"))),
@@ -62,11 +65,11 @@ class RoomMessageStreamHandlerTest {
     fun `callbacks receive empty lists for null empty or malformed attachments`() {
         streamHandler.handleStreamMessage(mapper.readTree("""
             {"fields":{"args":[
-                {"rid":"room", "u":{"username":"own-bot"}, "bot":{"i":"own-id"}, "msg":"Null",
+                {"_id":"1","rid":"room", "u":{"username":"own-bot"}, "bot":{"i":"own-id"}, "msg":"Null",
                  "attachments":null},
-                {"rid":"room", "u":{"username":"own-bot"}, "bot":{"i":"own-id"}, "msg":"Empty",
+                {"_id":"2","rid":"room", "u":{"username":"own-bot"}, "bot":{"i":"own-id"}, "msg":"Empty",
                  "attachments":[]},
-                {"rid":"room", "u":{"username":"other-bot"}, "bot":{"i":"other-id"}, "msg":"Malformed",
+                {"_id":"3","rid":"room", "u":{"username":"other-bot"}, "bot":{"i":"other-id"}, "msg":"Malformed",
                  "attachments":{"title":"Not an array"}}
             ]}}
         """.trimIndent()))
@@ -75,6 +78,7 @@ class RoomMessageStreamHandlerTest {
         assertTrue(eventHandler.ownMessages.all { it.attachments.isEmpty() })
         val roomMessage = eventHandler.roomMessages.single()
         assertEquals("Malformed", roomMessage.message)
+        assertNotNull(roomMessage.id)
         assertTrue(roomMessage.attachments.isEmpty())
     }
 

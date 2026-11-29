@@ -39,12 +39,12 @@ compilation and when building the sources JAR. Run
 `./gradlew generateRocketChatUserManagementClient generateRocketChatStatisticsClient generateRocketChatMessagingClient`
 to generate them explicitly. Generated types are internal implementation details;
 `RestApiClient` remains the public facade and uses the generated clients for
-`users.setStatus`, `roles.getUsersInRole`, `statistics`, and `chat.sendMessage`. For user management,
+`users.setStatus`, `roles.getUsersInRole`, `statistics`, `chat.sendMessage`, and `chat.react`. For user management,
 only the two migrated endpoints are currently generated. Other endpoints can be enabled in the
 generator's operation filter as they are migrated. `skipFormModel=false` ensures
 multipart models referenced by generated APIs are included. Generating the entire
 user-management definition still produces invalid Kotlin for the `selector` query
 parameter of `users.autocomplete` (`forEach` called on `Any`).
-For messaging, only `chat.sendMessage` is currently generated.
+For messaging, `chat.sendMessage` and `chat.react` are currently generated.
 
 This product uses the NVD API but is not endorsed or certified by the NVD.

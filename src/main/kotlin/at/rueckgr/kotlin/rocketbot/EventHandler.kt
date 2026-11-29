@@ -12,9 +12,10 @@ interface EventHandler {
     data class User(val id: String, val username: String)
 
     data class Message @JvmOverloads constructor(
+        val id: String,
         val message: String,
         val botMessage: Boolean,
-        val attachments: List<MessageAttachment> = emptyList()
+        val attachments: List<MessageAttachment> = emptyList(),
     )
 
     data class MessageAttachment(val raw: Map<String, Any?>) {

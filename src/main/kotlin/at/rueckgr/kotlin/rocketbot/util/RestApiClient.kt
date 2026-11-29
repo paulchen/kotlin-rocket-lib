@@ -4,6 +4,7 @@ import at.rueckgr.kotlin.rocketbot.Bot
 import at.rueckgr.kotlin.rocketbot.EventHandler
 import at.rueckgr.kotlin.rocketbot.MessageQueueItem
 import at.rueckgr.kotlin.rocketbot.generated.messaging.api.ChatApi
+import at.rueckgr.kotlin.rocketbot.generated.messaging.model.PostApiV1ChatReactRequest
 import at.rueckgr.kotlin.rocketbot.generated.messaging.model.PostApiV1ChatSendMessageRequest
 import at.rueckgr.kotlin.rocketbot.generated.messaging.model.PostApiV1ChatSendMessageRequestMessage
 import at.rueckgr.kotlin.rocketbot.generated.statistics.api.StatisticsApi
@@ -48,6 +49,29 @@ class RestApiClient internal constructor(
         }
         catch (e: Exception) {
             logger().error("Failed to send message to room {}", message.roomId, e)
+            false
+        }
+    }
+
+    fun addReaction(messageId: String, emoji: String): Boolean {
+        return try {
+            runBlocking {
+                httpEngineFactory().use { engine ->
+                    val response = createChatApi(engine).postApiV1ChatReact(
+                        xAuthToken = Bot.authToken!!,
+                        xUserId = Bot.userId!!,
+                        postApiV1ChatReactRequest = PostApiV1ChatReactRequest(
+                            messageId = messageId,
+                            emoji = emoji,
+                            shouldReact = true,
+                        ),
+                    )
+                    response.success && response.body().success == true
+                }
+            }
+        }
+        catch (e: Exception) {
+            logger().error("Failed to add reaction to message {}", messageId, e)
             false
         }
     }

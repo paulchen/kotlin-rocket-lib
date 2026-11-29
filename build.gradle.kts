@@ -110,7 +110,9 @@ val generateRocketChatClients = rocketChatOpenApiChecksums.keys.map { filename -
             ))
         }
         if (filename == "messaging.yaml") {
-            openapiNormalizer.set(mapOf("FILTER" to "operationId:post-api-v1-chat.sendMessage"))
+            openapiNormalizer.set(mapOf(
+                "FILTER" to "operationId:post-api-v1-chat.sendMessage|post-api-v1-chat.react",
+            ))
         }
         configOptions.set(mapOf(
             "serializationLibrary" to "jackson",
