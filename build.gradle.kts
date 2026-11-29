@@ -15,7 +15,7 @@ val jacksonVersion = "2.23.0"
 val nettyVersion = "4.2.21.Final"
 
 group = "at.rueckgr.kotlin.rocketbot"
-version = "0.1.9-SNAPSHOT"
+version = "0.1.9"
 
 plugins {
     kotlin("jvm") version "2.4.21"
