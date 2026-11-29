@@ -3,11 +3,14 @@ package at.rueckgr.kotlin.rocketbot.handler.stream
 import at.rueckgr.kotlin.rocketbot.Bot
 import at.rueckgr.kotlin.rocketbot.BotConfiguration
 import at.rueckgr.kotlin.rocketbot.EventHandler
+import at.rueckgr.kotlin.rocketbot.EventHandler.MessageAttachment
 import at.rueckgr.kotlin.rocketbot.MessageQueueItem
 import at.rueckgr.kotlin.rocketbot.util.BotDetectionService
 import at.rueckgr.kotlin.rocketbot.util.Logging
 import at.rueckgr.kotlin.rocketbot.util.logger
+import com.fasterxml.jackson.core.type.TypeReference
 import com.fasterxml.jackson.databind.JsonNode
+import com.fasterxml.jackson.databind.ObjectMapper
 import org.apache.commons.lang3.StringUtils
 
 @Suppress("unused")
@@ -58,7 +61,9 @@ class RoomMessageStreamHandler(eventHandler: EventHandler, botConfiguration: Bot
     }
 
     private fun handleStreamMessageItem(messageNode: JsonNode) {
-        val messageText = messageNode.get("msg").textValue().trim()
+        val attachments = readAttachments(messageNode)
+        val messageText = messageNode.get("msg")?.textValue()?.trim()
+            ?: if (attachments.isNotEmpty()) "" else return
         val parentMessageId = messageNode.get("tmid")?.textValue()?.trim()
         val roomId = messageNode.get("rid").textValue()
         val roomName = getRoomName(messageNode)
@@ -76,7 +81,7 @@ class RoomMessageStreamHandler(eventHandler: EventHandler, botConfiguration: Bot
         val channelType = Bot.subscriptionService.getRoomType(roomId) ?: EventHandler.ChannelType.OTHER
         val channel = EventHandler.Channel(roomId, roomName, channelType)
         val user = EventHandler.User(userId, username)
-        val message = EventHandler.Message(messageText, botMessage)
+        val message = EventHandler.Message(messageText, botMessage, attachments)
 
         val outgoingMessages = if(username == botConfiguration.username) {
             logger().debug("Message comes from myself")
@@ -88,6 +93,17 @@ class RoomMessageStreamHandler(eventHandler: EventHandler, botConfiguration: Bot
         outgoingMessages.forEach {
             val message = MessageQueueItem(roomId, null, it.message, parentMessageId, it.emoji, it.username)
             Bot.outgoingMessageQueue.add(message)
+        }
+    }
+
+    private fun readAttachments(messageNode: JsonNode): List<MessageAttachment> {
+        val attachments = messageNode.get("attachments")
+        if (attachments == null || !attachments.isArray) {
+            return emptyList()
+        }
+
+        return attachments.filter { it.isObject }.map {
+            MessageAttachment(attachmentMapper.convertValue(it, attachmentMapType))
         }
     }
 
@@ -108,5 +124,10 @@ class RoomMessageStreamHandler(eventHandler: EventHandler, botConfiguration: Bot
         }
 
         return false
+    }
+
+    private companion object {
+        val attachmentMapper = ObjectMapper()
+        val attachmentMapType = object : TypeReference<Map<String, Any?>>() {}
     }
 }
