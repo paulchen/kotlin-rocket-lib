@@ -7,12 +7,12 @@ import java.net.URI
 import java.security.MessageDigest
 
 val log4jVersion = "2.26.1"
-val ktorVersion = "3.6.1"
+val ktorVersion = "3.6.2"
 val kotlinVersion = "2.4.21"
 val reflectionsVersion = "0.10.2"
 val commonsCodecVersion = "1.23.0"
 val jacksonVersion = "2.23.0"
-val nettyVersion = "4.2.20.Final"
+val nettyVersion = "4.2.21.Final"
 
 group = "at.rueckgr.kotlin.rocketbot"
 version = "0.1.9-SNAPSHOT"
@@ -26,7 +26,7 @@ plugins {
     id("app.cash.licensee") version "1.14.1"
     id("io.github.gradle-nexus.publish-plugin") version "2.0.0"
     id("signing")
-    id("org.openapi.generator") version "7.27.0"
+    id("org.openapi.generator") version "7.28.0"
 }
 
 dependencyLocking {
