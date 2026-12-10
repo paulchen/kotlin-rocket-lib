@@ -36,6 +36,7 @@ dependencyLocking {
 // Update the commit and checksums together when upgrading the Rocket.Chat API definitions.
 val rocketChatOpenApiCommit = "f920bb9c701aa12ea03e040a50566e3689c63d59"
 val rocketChatOpenApiChecksums = mapOf(
+    "rooms.yaml" to "5777b3e1828f398cae3f3c56f54e7461a56e79ddc962c9c539a6d8866e07f739",
     "user-management.yaml" to "c1d3d49b18972eed5b7a4942dd9fdbf763f9ef4a9c6d674e56f6a733deca62eb",
     "statistics.yaml" to "edb959e0b056597ecf0bc168659a6b38bab27a18fab3555c13dc1f43df937a7f",
     "messaging.yaml" to "0aca8e78413cdc1c26c962a97c92098a48acf79353dfcacc3a6bd786bc51c0e3",
@@ -113,6 +114,11 @@ val generateRocketChatClients = rocketChatOpenApiChecksums.keys.map { filename -
             openapiNormalizer.set(mapOf(
                 "FILTER" to "operationId:post-api-v1-chat.sendMessage|post-api-v1-chat.react",
             ))
+        }
+        if (filename == "rooms.yaml") {
+            openapiNormalizer.set(mapOf("FILTER" to "operationId:get-api-v1-rooms.get"))
+            // This unrelated schema generates an invalid Kotlin data class with no properties.
+            openapiGeneratorIgnoreList.set(listOf("**/PostApiV1ChannelsConvertToTeamRequest.kt"))
         }
         configOptions.set(mapOf(
             "serializationLibrary" to "jackson",

@@ -8,10 +8,13 @@ import at.rueckgr.kotlin.rocketbot.generated.messaging.model.PostApiV1ChatReactR
 import at.rueckgr.kotlin.rocketbot.generated.messaging.model.PostApiV1ChatSendMessageRequest
 import at.rueckgr.kotlin.rocketbot.generated.messaging.model.PostApiV1ChatSendMessageRequestMessage
 import at.rueckgr.kotlin.rocketbot.generated.statistics.api.StatisticsApi
+import at.rueckgr.kotlin.rocketbot.generated.rooms.api.RoomsApi
+import at.rueckgr.kotlin.rocketbot.generated.rooms.model.GetApiV1RoomsGet200ResponseUpdateInnerLastMessage
 import at.rueckgr.kotlin.rocketbot.generated.usermanagement.api.RolesApi
 import at.rueckgr.kotlin.rocketbot.generated.usermanagement.api.UsersApi
 import at.rueckgr.kotlin.rocketbot.generated.usermanagement.model.PostApiV1UsersSetStatusRequest
 import com.fasterxml.jackson.annotation.JsonInclude
+import com.fasterxml.jackson.annotation.JsonIncludeProperties
 import com.fasterxml.jackson.databind.DeserializationFeature
 import com.fasterxml.jackson.databind.ObjectMapper
 import io.ktor.client.*
@@ -19,12 +22,33 @@ import io.ktor.client.engine.cio.*
 import io.ktor.client.engine.HttpClientEngine
 import io.ktor.client.statement.bodyAsText
 import kotlinx.coroutines.runBlocking
+import java.time.Instant
+
+data class Room(val id: String, val name: String?, val type: EventHandler.ChannelType, val timestamp: Long)
 
 class RestApiClient internal constructor(
     private val botHost: String,
     private val httpEngineFactory: () -> HttpClientEngine,
 ) : Logging {
     constructor(botHost: String) : this(botHost, { CIO.create() })
+
+    fun getRooms(): List<Room> = runBlocking {
+        httpEngineFactory().use { engine ->
+            val response = createRoomsApi(engine).getApiV1RoomsGet(
+                xAuthToken = requireNotNull(Bot.authToken),
+                xUserId = requireNotNull(Bot.userId),
+            )
+            check(response.success) { "Failed to get rooms (HTTP ${response.status})" }
+            val result = response.body()
+            check(result.success == true) { "Failed to get rooms" }
+            val rooms = checkNotNull(result.update) { "Room list missing from rooms.get response" }
+            rooms.map { room ->
+                val id = checkNotNull(room.id) { "Room ID missing from rooms.get response" }
+                val timestamp = checkNotNull(room.lastMessage?.ts ?: room.ts) { "Timestamp missing for room $id" }
+                Room(id, room.name, MessageHelper.instance.mapChannelType(room.t), Instant.parse(timestamp).toEpochMilli())
+            }
+        }
+    }
 
     fun sendMessage(message: MessageQueueItem): Boolean {
         return try {
@@ -190,6 +214,19 @@ class RestApiClient internal constructor(
         httpClientConfig = { it.configureRequestLogging() },
         jsonBlock = { configureJson() },
     )
+
+    private fun createRoomsApi(engine: HttpClientEngine) = RoomsApi(
+        baseUrl = "https://$botHost",
+        httpClientEngine = engine,
+        httpClientConfig = { it.configureRequestLogging() },
+        jsonBlock = {
+            configureJson()
+            addMixIn(GetApiV1RoomsGet200ResponseUpdateInnerLastMessage::class.java, LastMessageTimestamp::class.java)
+        },
+    )
+
+    @JsonIncludeProperties("ts")
+    private interface LastMessageTimestamp
 
     private fun ObjectMapper.configureJson() {
         disable(DeserializationFeature.FAIL_ON_UNKNOWN_PROPERTIES)

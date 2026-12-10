@@ -29,6 +29,28 @@ import java.util.concurrent.CopyOnWriteArrayList
 
 class RestApiClientTest {
     @Test
+    fun `rooms use the last message timestamp or fall back to the room timestamp`() {
+        withResponse(
+            """{"success":true,"update":[
+                {"_id":"a","name":"general","t":"c","ts":"1970-01-01T00:00:00Z","lastMessage":{
+                    "ts":"1970-01-01T00:00:02.123Z",
+                    "md":[{"type":"BIG_EMOJI","value":[{"type":"EMOJI","value":{"type":"PLAIN_TEXT","value":":("}}]}],
+                    "mentions":[{"type":"user","username":"example"}]
+                }},
+                {"_id":"b","t":"d","ts":"1970-01-01T00:00:01.234Z"},
+                {"_id":"c","name":"private","t":"p","ts":"1970-01-01T00:00:03Z"}
+            ]}""",
+            invokeClient = { client ->
+                assertEquals(listOf(
+                    Room("a", "general", EventHandler.ChannelType.CHANNEL, 2123L),
+                    Room("b", null, EventHandler.ChannelType.DIRECT, 1234L),
+                    Room("c", "private", EventHandler.ChannelType.OTHER, 3000L),
+                ), client.getRooms())
+            },
+        )
+    }
+
+    @Test
     fun `status update sends credentials and typed JSON to the configured host`() {
         var requests = 0
         val errors = withResponse("""{"success":true,"futureField":"ignored"}""") { request ->
