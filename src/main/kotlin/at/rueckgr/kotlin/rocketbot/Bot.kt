@@ -1,13 +1,13 @@
 package at.rueckgr.kotlin.rocketbot
 
 import at.rueckgr.kotlin.rocketbot.exception.LoginException
-import at.rueckgr.kotlin.rocketbot.exception.TerminateWebsocketClientException
 import at.rueckgr.kotlin.rocketbot.handler.message.AbstractMessageHandler
 import at.rueckgr.kotlin.rocketbot.util.Logging
 import at.rueckgr.kotlin.rocketbot.util.ReconnectWaitService
 import at.rueckgr.kotlin.rocketbot.util.RestApiClient
 import at.rueckgr.kotlin.rocketbot.util.logger
 import at.rueckgr.kotlin.rocketbot.websocket.ConnectMessage
+import at.rueckgr.kotlin.rocketbot.websocket.ResumeLoginMessage
 import com.fasterxml.jackson.databind.ObjectMapper
 import io.ktor.client.*
 import io.ktor.client.engine.cio.*
@@ -69,7 +69,7 @@ class Bot(private val botConfiguration: BotConfiguration,
                     if (botConfiguration.logRequests) {
                         install(Logging) {
                             logger = Logger.DEFAULT
-                            level = LogLevel.ALL
+                            level = LogLevel.INFO
                         }
                     }
                 }
@@ -86,10 +86,17 @@ class Bot(private val botConfiguration: BotConfiguration,
                         userInputRoutine.await()
                         messageOutputRoutine.await()
                         webserviceMessageRoutine.cancelAndJoin()
-                    } catch (e: Exception) {
+                    }
+                    catch (e: CancellationException) {
+                        throw e
+                    }
+                    catch (e: Exception) {
                         logger().error("Websocket error", e)
                     }
                 }
+            }
+            catch (e: CancellationException) {
+                throw e
             }
             catch (e: Exception) {
                 logger().error("Error during (re)connect", e)
@@ -122,7 +129,12 @@ class Bot(private val botConfiguration: BotConfiguration,
         // TODO implement token refresh
 
         val jsonMessage = ObjectMapper().writeValueAsString(message)
-        logger().debug("Outgoing message: {}", jsonMessage)
+        if (message is ResumeLoginMessage) {
+            logger().debug("Sending WebSocket login")
+        }
+        else {
+            logger().debug("Outgoing message: {}", jsonMessage)
+        }
         send(Frame.Text(jsonMessage))
     }
 
@@ -145,9 +157,13 @@ class Bot(private val botConfiguration: BotConfiguration,
                             return@measureTime
                         }
                         val text = message.readText()
-                        logger().debug("Incoming message: {}", text)
-
                         val data = ObjectMapper().readTree(text)
+                        if (data.path("id").asText() == ResumeLoginMessage.ID) {
+                            logger().debug("Received WebSocket login response")
+                        }
+                        else {
+                            logger().debug("Incoming message: {}", text)
+                        }
                         val messageType = data.get("msg")?.textValue() ?: return@measureTime
                         if (messageType !in handlers) {
                             logger().info("Unknown message type \"{}\", ignoring message", messageType)
@@ -158,10 +174,15 @@ class Bot(private val botConfiguration: BotConfiguration,
                             handlers[messageType]
                                 ?.handleMessage(data)
                                 ?.forEach { sendMessage(it) }
-                        } catch (e: LoginException) {
+                        }
+                        catch (e: CancellationException) {
+                            throw e
+                        }
+                        catch (e: LoginException) {
                             logger().error(e.message, e)
-                            throw TerminateWebsocketClientException()
-                        } catch (e: Exception) {
+                            close(CloseReason(CloseReason.Codes.NORMAL, "Bot initialization failed"))
+                        }
+                        catch (e: Exception) {
                             logger().error(e.message, e)
                         }
                     }
@@ -171,7 +192,7 @@ class Bot(private val botConfiguration: BotConfiguration,
 
             logger().info("Websocket closed by server")
         }
-        catch (e: TerminateWebsocketClientException) {
+        catch (e: CancellationException) {
             throw e
         }
         catch (e: Exception) {

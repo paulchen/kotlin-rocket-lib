@@ -16,9 +16,14 @@ import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.launch
 import org.apache.logging.log4j.LogManager
 
-internal val RestApiLogging = createClientPlugin("RestApiLogging") {
+internal class RestApiLoggingConfig {
+    var includeBodies = true
+}
+
+internal val RestApiLogging = createClientPlugin("RestApiLogging", ::RestApiLoggingConfig) {
     val logger = LogManager.getLogger(RestApiClient::class.java)
     val mapper = jacksonObjectMapper()
+    val includeBodies = pluginConfig.includeBodies
 
     fun singleLine(body: String): String {
         if (body.isEmpty()) return "<empty>"
@@ -33,6 +38,15 @@ internal val RestApiLogging = createClientPlugin("RestApiLogging") {
     on(Send) { request ->
         if (!logger.isDebugEnabled) return@on proceed(request)
 
+        val method = request.method.value
+        val endpoint = Url(request.url).toString()
+        if (!includeBodies) {
+            logger.debug("Request {} {}", method, endpoint)
+            val call = proceed(request)
+            logger.debug("Response {} {} code={}", method, endpoint, call.response.status.value)
+            return@on call
+        }
+
         val content = request.body as OutgoingContent
         val bytes = content.bodyBytes()
         // Replay the serialized bytes so logging does not consume streaming request bodies.
@@ -44,8 +58,6 @@ internal val RestApiLogging = createClientPlugin("RestApiLogging") {
                 override fun bytes() = bytes
             })
         }
-        val method = request.method.value
-        val endpoint = Url(request.url).toString()
         val body = bytes.toString(content.contentType?.charset() ?: Charsets.UTF_8)
         logger.debug("Request {} {} body={}", method, endpoint, singleLine(body))
 

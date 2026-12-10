@@ -3,6 +3,7 @@ package at.rueckgr.kotlin.rocketbot.util
 import at.rueckgr.kotlin.rocketbot.Bot
 import at.rueckgr.kotlin.rocketbot.EventHandler
 import at.rueckgr.kotlin.rocketbot.MessageQueueItem
+import at.rueckgr.kotlin.rocketbot.exception.LoginException
 import java.io.IOException
 import com.fasterxml.jackson.module.kotlin.jacksonObjectMapper
 import io.ktor.client.engine.mock.MockEngine
@@ -22,12 +23,79 @@ import org.apache.logging.log4j.core.config.Property
 import org.apache.logging.log4j.core.layout.PatternLayout
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertFailsWith
 import kotlin.test.assertTrue
 import kotlin.test.assertFalse
 import kotlin.test.assertNull
 import java.util.concurrent.CopyOnWriteArrayList
 
 class RestApiClientTest {
+    @Test
+    fun `login sends username and password and logs only request and response metadata`() {
+        withResponse(
+            """{"status":"success","data":{"userId":"bot-id","authToken":"login-token","me":{"roles":["bot"]}}}""",
+            invokeClient = { client ->
+                Bot.userId = null
+                Bot.authToken = null
+                val result = client.login("bot@example.org", "test-password")
+                assertEquals("bot-id", result.userId)
+                assertEquals("login-token", result.authToken)
+                assertNull(Bot.userId)
+                assertNull(Bot.authToken)
+            },
+            verifyLogs = { events ->
+                assertEquals(listOf(
+                    "Request POST https://chat.example.org/api/v1/login",
+                    "Response POST https://chat.example.org/api/v1/login code=200",
+                ), events.map { it.message.formattedMessage })
+            },
+        ) { request ->
+            assertEquals(HttpMethod.Post, request.method)
+            assertEquals("https://chat.example.org/api/v1/login", request.url.toString())
+            assertNull(request.headers["X-User-Id"])
+            assertNull(request.headers["X-Auth-Token"])
+            val mapper = jacksonObjectMapper()
+            assertEquals(
+                mapper.readTree("""{"user":"bot@example.org","password":"test-password"}"""),
+                mapper.readTree(request.body.toByteArray()),
+            )
+        }
+    }
+
+    @Test
+    fun `login rejects HTTP errors without exposing response bodies`() {
+        withResponse(
+            """{"status":"success","data":{"userId":"bot-id","authToken":"login-token"}}""",
+            status = HttpStatusCode.Unauthorized,
+            invokeClient = { client ->
+                val failure = assertFailsWith<LoginException> { client.login("bot", "test-password") }
+                assertEquals("Rocket.Chat login failed (HTTP 401)", failure.message)
+            },
+            verifyLogs = { events ->
+                assertEquals(listOf(
+                    "Request POST https://chat.example.org/api/v1/login",
+                    "Response POST https://chat.example.org/api/v1/login code=401",
+                ), events.map { it.message.formattedMessage })
+            },
+        )
+    }
+
+    @Test
+    fun `login requires a successful status and both credentials`() {
+        for (response in listOf(
+            """{"status":"error","data":{"userId":"bot-id","authToken":"login-token"}}""",
+            """{"status":"success"}""",
+            """{"status":"success","data":{"authToken":"login-token"}}""",
+            """{"status":"success","data":{"userId":"bot-id","authToken":" "}}""",
+            "malformed-login-token",
+        )) {
+            withResponse(response, invokeClient = { client ->
+                val failure = assertFailsWith<LoginException> { client.login("bot", "test-password") }
+                assertFalse(failure.stackTraceToString().contains("login-token"))
+            })
+        }
+    }
+
     @Test
     fun `rooms use the last message timestamp or fall back to the room timestamp`() {
         withResponse(

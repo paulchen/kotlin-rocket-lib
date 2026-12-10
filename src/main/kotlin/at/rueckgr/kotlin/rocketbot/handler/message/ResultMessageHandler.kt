@@ -4,10 +4,12 @@ import at.rueckgr.kotlin.rocketbot.Bot
 import at.rueckgr.kotlin.rocketbot.BotConfiguration
 import at.rueckgr.kotlin.rocketbot.EventHandler
 import at.rueckgr.kotlin.rocketbot.exception.LoginException
+import at.rueckgr.kotlin.rocketbot.exception.loginStep
 import at.rueckgr.kotlin.rocketbot.util.Logging
 import at.rueckgr.kotlin.rocketbot.util.RestApiClient
 import at.rueckgr.kotlin.rocketbot.util.logger
 import at.rueckgr.kotlin.rocketbot.websocket.SubscribeMessage
+import at.rueckgr.kotlin.rocketbot.websocket.ResumeLoginMessage
 import com.fasterxml.jackson.databind.JsonNode
 
 @Suppress("unused")
@@ -16,7 +18,7 @@ class ResultMessageHandler(eventHandler: EventHandler, botConfiguration: BotConf
     override fun getHandledMessage() = "result"
 
     override fun handleMessage(data: JsonNode) = when (val id = data.get("id")?.textValue()) {
-        "login-initial" -> handleLoginInitial(data)
+        ResumeLoginMessage.ID -> handleLoginInitial(data)
         else -> {
             logger().debug("Ignoring message with id {}", id)
             emptyArray()
@@ -27,16 +29,22 @@ class ResultMessageHandler(eventHandler: EventHandler, botConfiguration: BotConf
         if (data.has("error")) {
             throw LoginException(data.get("error")?.get("message")?.textValue() ?: "Unknown error")
         }
-        val userId = data.get("result").get("id").textValue()
+        val result = data.path("result")
+        val userId = result.path("id").textValue()
+        val token = result.path("token").textValue()
+        if (userId.isNullOrBlank() || token.isNullOrBlank()) {
+            throw LoginException("Missing credentials in WebSocket login response")
+        }
 
         Bot.userId = userId
-        Bot.authToken = data.get("result").get("token").textValue()
+        Bot.authToken = token
 
         val api = RestApiClient(botConfiguration.host)
-        val roomSubscriptions = api.getRooms().mapNotNull { room ->
+        val rooms = loginStep("Failed to load rooms during login") { api.getRooms() }
+        val roomSubscriptions = rooms.mapNotNull { room ->
             Bot.subscriptionService.handleSubscription(room.id, room.name, room.type, room.timestamp)
         }
-        api.updateStatus()
+        loginStep("Failed to update status during login") { api.updateStatus() }
         eventHandler.botInitialized()
 
         return arrayOf(

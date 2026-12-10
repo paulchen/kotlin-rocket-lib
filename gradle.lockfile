@@ -16,7 +16,6 @@ com.google.errorprone:error_prone_annotations:2.38.0=compileClasspath,testCompil
 com.squareup.okio:okio-jvm:3.12.0=runtimeClasspath,testRuntimeClasspath
 com.squareup.okio:okio:3.12.0=runtimeClasspath,testRuntimeClasspath
 com.typesafe:config:1.4.10=compileClasspath,runtimeClasspath,testCompileClasspath,testRuntimeClasspath
-commons-codec:commons-codec:1.23.0=compileClasspath,runtimeClasspath,testCompileClasspath,testRuntimeClasspath
 io.ktor:ktor-client-cio-jvm:3.6.2=compileClasspath,runtimeClasspath,testCompileClasspath,testRuntimeClasspath
 io.ktor:ktor-client-cio:3.6.2=compileClasspath,runtimeClasspath,testCompileClasspath,testRuntimeClasspath
 io.ktor:ktor-client-content-negotiation-jvm:3.6.2=compileClasspath,runtimeClasspath,testCompileClasspath,testRuntimeClasspath

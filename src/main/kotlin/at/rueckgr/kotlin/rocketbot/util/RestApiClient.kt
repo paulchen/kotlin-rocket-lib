@@ -3,6 +3,10 @@ package at.rueckgr.kotlin.rocketbot.util
 import at.rueckgr.kotlin.rocketbot.Bot
 import at.rueckgr.kotlin.rocketbot.EventHandler
 import at.rueckgr.kotlin.rocketbot.MessageQueueItem
+import at.rueckgr.kotlin.rocketbot.exception.LoginException
+import at.rueckgr.kotlin.rocketbot.generated.authentication.api.AuthenticationApi
+import at.rueckgr.kotlin.rocketbot.generated.authentication.model.PostApiV1Login200ResponseData
+import at.rueckgr.kotlin.rocketbot.generated.authentication.model.PostApiV1LoginRequest
 import at.rueckgr.kotlin.rocketbot.generated.messaging.api.ChatApi
 import at.rueckgr.kotlin.rocketbot.generated.messaging.model.PostApiV1ChatReactRequest
 import at.rueckgr.kotlin.rocketbot.generated.messaging.model.PostApiV1ChatSendMessageRequest
@@ -21,16 +25,50 @@ import io.ktor.client.*
 import io.ktor.client.engine.cio.*
 import io.ktor.client.engine.HttpClientEngine
 import io.ktor.client.statement.bodyAsText
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.runBlocking
 import java.time.Instant
 
 data class Room(val id: String, val name: String?, val type: EventHandler.ChannelType, val timestamp: Long)
+
+class LoginResult(val userId: String, val authToken: String)
 
 class RestApiClient internal constructor(
     private val botHost: String,
     private val httpEngineFactory: () -> HttpClientEngine,
 ) : Logging {
     constructor(botHost: String) : this(botHost, { CIO.create() })
+
+    @Throws(LoginException::class)
+    fun login(username: String, password: String): LoginResult = runBlocking {
+        httpEngineFactory().use { engine ->
+            val response = createAuthenticationApi(engine).postApiV1Login(
+                PostApiV1LoginRequest(user = username, password = password),
+            )
+            if (!response.success) {
+                throw LoginException("Rocket.Chat login failed (HTTP ${response.status})")
+            }
+            val result = try {
+                response.body()
+            }
+            catch (e: CancellationException) {
+                throw e
+            }
+            catch (_: Exception) {
+                // Decoder exceptions can include credentials from the response body.
+                throw LoginException("Invalid Rocket.Chat login response")
+            }
+            if (result.status != "success") {
+                throw LoginException("Rocket.Chat login failed")
+            }
+            val userId = result.data?.userId
+            val authToken = result.data?.authToken
+            if (userId.isNullOrBlank() || authToken.isNullOrBlank()) {
+                throw LoginException("Missing credentials in Rocket.Chat login response")
+            }
+            LoginResult(userId, authToken)
+        }
+    }
 
     fun getRooms(): List<Room> = runBlocking {
         httpEngineFactory().use { engine ->
@@ -187,6 +225,19 @@ class RestApiClient internal constructor(
         }
     }
 
+    private fun createAuthenticationApi(engine: HttpClientEngine) = AuthenticationApi(
+        baseUrl = "https://$botHost",
+        httpClientEngine = engine,
+        httpClientConfig = { it.configureRequestLogging(includeBodies = false) },
+        jsonBlock = {
+            configureJson()
+            addMixIn(PostApiV1Login200ResponseData::class.java, LoginResponseFields::class.java)
+        },
+    )
+
+    @JsonIncludeProperties("userId", "authToken")
+    private interface LoginResponseFields
+
     private fun createChatApi(engine: HttpClientEngine) = ChatApi(
         baseUrl = "https://$botHost",
         httpClientEngine = engine,
@@ -233,7 +284,7 @@ class RestApiClient internal constructor(
         setDefaultPropertyInclusion(JsonInclude.Include.NON_NULL)
     }
 
-    private fun HttpClientConfig<*>.configureRequestLogging() {
-        install(RestApiLogging)
+    private fun HttpClientConfig<*>.configureRequestLogging(includeBodies: Boolean = true) {
+        install(RestApiLogging) { this.includeBodies = includeBodies }
     }
 }

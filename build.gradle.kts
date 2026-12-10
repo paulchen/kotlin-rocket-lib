@@ -10,7 +10,6 @@ val log4jVersion = "2.26.1"
 val ktorVersion = "3.6.2"
 val kotlinVersion = "2.4.21"
 val reflectionsVersion = "0.10.2"
-val commonsCodecVersion = "1.23.0"
 val jacksonVersion = "2.23.0"
 val nettyVersion = "4.2.21.Final"
 
@@ -36,6 +35,7 @@ dependencyLocking {
 // Update the commit and checksums together when upgrading the Rocket.Chat API definitions.
 val rocketChatOpenApiCommit = "f920bb9c701aa12ea03e040a50566e3689c63d59"
 val rocketChatOpenApiChecksums = mapOf(
+    "authentication.yaml" to "ea3c599dc7dfdc3160c927447e89b2c23622626302f925bb27aedc2dc6dc09be",
     "rooms.yaml" to "5777b3e1828f398cae3f3c56f54e7461a56e79ddc962c9c539a6d8866e07f739",
     "user-management.yaml" to "c1d3d49b18972eed5b7a4942dd9fdbf763f9ef4a9c6d674e56f6a733deca62eb",
     "statistics.yaml" to "edb959e0b056597ecf0bc168659a6b38bab27a18fab3555c13dc1f43df937a7f",
@@ -104,6 +104,9 @@ val generateRocketChatClients = rocketChatOpenApiChecksums.keys.map { filename -
         cleanupOutput.set(true)
         // Multipart models may still be imported by APIs that also accept JSON.
         globalProperties.put("skipFormModel", "false")
+        if (filename == "authentication.yaml") {
+            openapiNormalizer.set(mapOf("FILTER" to "operationId:post-api-v1-login"))
+        }
         if (filename == "user-management.yaml") {
             // The full API still generates invalid selector iteration in users.autocomplete.
             openapiNormalizer.set(mapOf(
@@ -205,7 +208,6 @@ dependencies {
     implementation("org.apache.logging.log4j:log4j-slf4j2-impl:$log4jVersion")
 
     implementation("org.apache.commons:commons-lang3:3.22.0")
-    implementation("commons-codec:commons-codec:$commonsCodecVersion")
     implementation("org.reflections:reflections:$reflectionsVersion")
 
     // Use the Kotlin test library.
