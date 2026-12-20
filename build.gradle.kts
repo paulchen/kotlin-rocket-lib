@@ -7,18 +7,18 @@ import java.net.URI
 import java.security.MessageDigest
 
 val log4jVersion = "2.26.1"
-val ktorVersion = "3.6.2"
-val kotlinVersion = "2.4.21"
+val ktorVersion = "3.6.3"
+val kotlinVersion = "2.5.0"
 val reflectionsVersion = "0.10.2"
-val jacksonVersion = "2.23.0"
-val nettyVersion = "4.2.21.Final"
+val jacksonVersion = "2.23.1"
+val nettyVersion = "4.2.22.Final"
 
 group = "at.rueckgr.kotlin.rocketbot"
 version = "0.1.11-SNAPSHOT"
 
 plugins {
-    kotlin("jvm") version "2.4.21"
-    kotlin("plugin.serialization") version "2.4.21"
+    kotlin("jvm") version "2.5.0"
+    kotlin("plugin.serialization") version "2.5.0"
     `java-library`
     `maven-publish`
     id("io.github.ben-manes.versions") version "0.67.0"
