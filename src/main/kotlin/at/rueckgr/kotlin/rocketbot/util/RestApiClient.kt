@@ -228,7 +228,7 @@ class RestApiClient internal constructor(
     private fun createAuthenticationApi(engine: HttpClientEngine) = AuthenticationApi(
         baseUrl = "https://$botHost",
         httpClientEngine = engine,
-        httpClientConfig = { it.configureRequestLogging(includeBodies = false) },
+        httpClientConfig = { it.configureRestClient(includeBodies = false) },
         jsonBlock = {
             configureJson()
             addMixIn(PostApiV1Login200ResponseData::class.java, LoginResponseFields::class.java)
@@ -241,35 +241,35 @@ class RestApiClient internal constructor(
     private fun createChatApi(engine: HttpClientEngine) = ChatApi(
         baseUrl = "https://$botHost",
         httpClientEngine = engine,
-        httpClientConfig = { it.configureRequestLogging() },
+        httpClientConfig = { it.configureRestClient() },
         jsonBlock = { configureJson() },
     )
 
     private fun createUsersApi(engine: HttpClientEngine) = UsersApi(
         baseUrl = "https://$botHost",
         httpClientEngine = engine,
-        httpClientConfig = { it.configureRequestLogging() },
+        httpClientConfig = { it.configureRestClient() },
         jsonBlock = { configureJson() },
     )
 
     private fun createRolesApi(engine: HttpClientEngine) = RolesApi(
         baseUrl = "https://$botHost",
         httpClientEngine = engine,
-        httpClientConfig = { it.configureRequestLogging() },
+        httpClientConfig = { it.configureRestClient() },
         jsonBlock = { configureJson() },
     )
 
     private fun createStatisticsApi(engine: HttpClientEngine) = StatisticsApi(
         baseUrl = "https://$botHost",
         httpClientEngine = engine,
-        httpClientConfig = { it.configureRequestLogging() },
+        httpClientConfig = { it.configureRestClient() },
         jsonBlock = { configureJson() },
     )
 
     private fun createRoomsApi(engine: HttpClientEngine) = RoomsApi(
         baseUrl = "https://$botHost",
         httpClientEngine = engine,
-        httpClientConfig = { it.configureRequestLogging() },
+        httpClientConfig = { it.configureRestClient() },
         jsonBlock = {
             configureJson()
             addMixIn(GetApiV1RoomsGet200ResponseUpdateInnerLastMessage::class.java, LastMessageTimestamp::class.java)
@@ -284,7 +284,9 @@ class RestApiClient internal constructor(
         setDefaultPropertyInclusion(JsonInclude.Include.NON_NULL)
     }
 
-    private fun HttpClientConfig<*>.configureRequestLogging(includeBodies: Boolean = true) {
+    private fun HttpClientConfig<*>.configureRestClient(includeBodies: Boolean = true) {
+        // Ktor can forward Rocket.Chat's custom authentication headers across origins.
+        followRedirects = false
         install(RestApiLogging) { this.includeBodies = includeBodies }
     }
 }

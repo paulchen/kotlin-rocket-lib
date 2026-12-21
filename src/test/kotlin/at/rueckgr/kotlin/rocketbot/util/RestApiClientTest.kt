@@ -10,6 +10,7 @@ import io.ktor.client.engine.mock.MockEngine
 import io.ktor.client.engine.mock.respond
 import io.ktor.client.engine.mock.toByteArray
 import io.ktor.client.request.HttpRequestData
+import io.ktor.http.Headers
 import io.ktor.http.HttpHeaders
 import io.ktor.http.HttpMethod
 import io.ktor.http.HttpStatusCode
@@ -93,6 +94,27 @@ class RestApiClientTest {
                 val failure = assertFailsWith<LoginException> { client.login("bot", "test-password") }
                 assertFalse(failure.stackTraceToString().contains("login-token"))
             })
+        }
+    }
+
+    @Test
+    fun `rooms rejects redirects without forwarding credentials`() {
+        for (location in listOf("https://other.example.org/rooms", "/other-rooms")) {
+            val requests = mutableListOf<String>()
+            withResponse(
+                response = "",
+                status = HttpStatusCode.Found,
+                responseHeaders = headersOf(HttpHeaders.Location, location),
+                invokeClient = { client ->
+                    val failure = assertFailsWith<IllegalStateException> { client.getRooms() }
+                    assertEquals("Failed to get rooms (HTTP 302)", failure.message)
+                },
+            ) { request ->
+                requests += request.url.toString()
+                assertEquals("test-user", request.headers["X-User-Id"])
+                assertEquals("test-token", request.headers["X-Auth-Token"])
+            }
+            assertEquals(listOf("https://chat.example.org/api/v1/rooms.get"), requests)
         }
     }
 
@@ -416,6 +438,7 @@ class RestApiClientTest {
     private fun withResponse(
         response: String,
         status: HttpStatusCode = HttpStatusCode.OK,
+        responseHeaders: Headers = headersOf(HttpHeaders.ContentType, "application/json"),
         logLevel: Level = Level.DEBUG,
         verifyLogs: (List<LogEvent>) -> Unit = {},
         responseForRequest: ((HttpRequestData) -> String)? = null,
@@ -445,7 +468,7 @@ class RestApiClientTest {
                 MockEngine { request ->
                     verifyRequest(request)
                     requestFailure?.let { throw it }
-                    respond(responseForRequest?.invoke(request) ?: response, status, headersOf(HttpHeaders.ContentType, "application/json"))
+                    respond(responseForRequest?.invoke(request) ?: response, status, responseHeaders)
                 }
             }
             invokeClient(client)
