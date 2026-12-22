@@ -15,18 +15,31 @@ import io.ktor.server.engine.*
 import io.ktor.server.netty.*
 import io.ktor.server.plugins.contentnegotiation.ContentNegotiation
 import org.apache.commons.lang3.StringUtils
+import java.net.InetAddress
 
 
 @Suppress("ExtractKtorModule")
-class Webservice(private val webserverPort: Int,
-                 private val webserviceUserValidator: WebserviceUserValidator,
-                 private val statusService: StatusService) : Logging {
+class Webservice @JvmOverloads constructor(
+    private val webserverPort: Int,
+    private val webserviceUserValidator: WebserviceUserValidator,
+    private val statusService: StatusService,
+    private val bindAddress: String = BotConfiguration.DEFAULT_WEBSERVICE_BIND_ADDRESS,
+) : Logging {
     private var engine: EmbeddedServer<NettyApplicationEngine, NettyApplicationEngine.Configuration>? = null
 
     fun start() {
-        logger().info("Starting webserver on port {}", webserverPort)
+        require(bindAddress.isNotBlank()) { "Webservice bind address must not be blank" }
+        val address = InetAddress.getByName(bindAddress)
+        logger().info("Starting webserver on {} port {}", address.hostAddress, webserverPort)
+        if (!address.isLoopbackAddress) {
+            logger().warn(
+                "Binding HTTP webservice to non-loopback address {} on port {}. " +
+                    "Restrict network access and use a TLS reverse proxy to protect Basic credentials.",
+                address.hostAddress, webserverPort,
+            )
+        }
 
-        engine = embeddedServer(Netty, webserverPort) {
+        engine = embeddedServer(Netty, port = webserverPort, host = address.hostAddress) {
             install(ContentNegotiation) {
                 jackson {
                     findAndRegisterModules()

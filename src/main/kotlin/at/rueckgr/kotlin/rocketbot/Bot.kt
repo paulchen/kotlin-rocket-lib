@@ -47,7 +47,10 @@ class Bot(private val botConfiguration: BotConfiguration,
             botConfiguration.host, botConfiguration.username, botConfiguration.ignoredChannels, botConfiguration.webservicePort
         )
 
-        val webservice = Webservice(botConfiguration.webservicePort, webserviceUserValidator, statusService)
+        val webservice = Webservice(
+            botConfiguration.webservicePort, webserviceUserValidator, statusService,
+            bindAddress = botConfiguration.webserviceBindAddress,
+        )
         try {
             webservice.start()
         }

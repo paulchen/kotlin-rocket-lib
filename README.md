@@ -25,6 +25,17 @@ Refer to `main.kt` in `kotlin-rocket-bot` for an example on how to do this.
 __Important__: This bot handles incoming Rocket.Chat messages asynchronously.
 Therefore, you need to ensure thread-safety in your handlers.  
 
+## Webservice bind address
+
+The HTTP webservice now listens on IPv4 loopback (`127.0.0.1`) by default.
+Set `BotConfiguration.webserviceBindAddress` to `"::1"` for IPv6 loopback or to
+a specific local interface address. Direct callers of `Webservice` can set `bindAddress`.
+
+For Docker bridge networking, set `webserviceBindAddress = "0.0.0.0"` explicitly
+so the published port can reach the container. A non-loopback bind logs a warning.
+Restrict access to the backend, including from other containers, and use a TLS
+reverse proxy to protect Basic credentials. The listener itself uses HTTP.
+
 ## About the build
 
 `./gradlew downloadRocketChatSpecs` downloads `user-management.yaml`, `statistics.yaml`, and `messaging.yaml`
